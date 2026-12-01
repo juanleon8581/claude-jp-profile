@@ -1,5 +1,20 @@
 # Changelog — mp
 
+## [4.0.0] - 2026-12-01
+
+### Changed
+- **Incompatible:** `flow-auto` cambia el orden de las primeras fases: Exploración, Propuesta, Revisión y recién entonces Taiga. En las tres primeras no se toca Taiga (6ebbdb1).
+- **Incompatible:** `flow-auto start` abre la exploración y ya no crea tickets; `intake` pasa a la Fase 4 y redacta la historia de usuario a partir de los artefactos aprobados (6ebbdb1).
+- `apply` y el modo confianza exigen la Fase 4 hecha (6ebbdb1).
+- Antes del cierre (Fase 7) se entrega un informe que requiere aprobación explícita (6ebbdb1).
+- `flow-documenter` documenta a partir de los artefactos aprobados (6ebbdb1).
+
+### Added
+- Modo confianza (`flow-auto trust`) y subcomando `flow-auto intake` (6ebbdb1).
+
+### Removed
+- **Incompatible:** las tasks pre-spec previas a la especificación (6ebbdb1).
+
 ## [3.0.0] - 2026-11-03
 
 ### Changed

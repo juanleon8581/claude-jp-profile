@@ -74,9 +74,8 @@ Compara Taiga con el proyecto local y reporta diferencias, sin proponer textos l
 
 | Evento | Qué haces (en `draft`) |
 |---|---|
-| **Intake / definiciones de negocio** (antes o durante explore) | US en lenguaje de negocio + tasks pre-spec; comentario con cada definición cerrada |
 | **Cambio de una regla ya documentada** | Comentario de corrección que dice qué reemplaza (no reescribas el histórico) |
-| **Artefactos listos** (fin de explore, tras la aprobación) | Subtasks derivadas de los grupos `## N` de `tasks.md` **que tengan comportamiento visible para negocio**, título en valor de negocio, checklist en lenguaje llano (ver "Qué NO se lleva a Taiga") |
+| **Artefactos aprobados** (change ya creado y cerrado) | US en lenguaje de negocio con lo definido; luego subtasks derivadas de los grupos `## N` de `tasks.md` **que tengan comportamiento visible para negocio**, título en valor de negocio, checklist en lenguaje llano (ver "Qué NO se lleva a Taiga") |
 | **Bloque aprobado por el usuario** | Estado del subtask ("Ready for test" si el usuario lo ordenó) + comentario de resultado |
 | **Entre fases** | `audit` + los cambios necesarios para que Taiga refleje el estado real |
 | **Release** | Documentación de cierre de la US y las subtasks |
