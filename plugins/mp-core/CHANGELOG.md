@@ -1,5 +1,10 @@
 # Changelog — mp-core
 
+## [1.2.0] - 2026-12-01
+
+### Added
+- Hook que bloquea `git push` y los comandos destructivos de git; se habilitan con las variables de entorno `MP_ALLOW_GIT_PUSH=1` y `MP_ALLOW_GIT_DESTRUCTIVE=1` (6ebbdb1).
+
 ## [1.1.0] - 2026-11-03
 
 ### Added

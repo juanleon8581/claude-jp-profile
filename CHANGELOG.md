@@ -2,6 +2,16 @@
 
 Versión del repo `mp-marketplace` (SemVer). Cada entrada es una instantánea: qué versión de cada plugin iba junta. El detalle de cada plugin está en su propio `CHANGELOG.md`. Tags: `v<x.y.z>` para el repo y `<plugin>-v<x.y.z>` para cada plugin.
 
+## [4.0.0] - 2026-12-01
+
+`flow-auto` explora, propone y revisa antes de documentar en Taiga, e incorpora el modo confianza, apoyado en un hook de `mp-core` que bloquea `git push` y comandos destructivos.
+
+| Plugin | Versión | Cambio |
+|---|---|---|
+| [mp-core](plugins/mp-core/CHANGELOG.md) | 1.2.0 | minor — hook que bloquea push y comandos destructivos de git |
+| [mp](plugins/mp/CHANGELOG.md) | 4.0.0 | major — nuevo orden de fases en `flow-auto` y modo confianza |
+| [mp-lp](plugins/mp-lp/CHANGELOG.md) | 0.1.1 | sin cambios |
+
 ## [3.0.0] - 2026-11-03
 
 La skill `flow` desaparece y `flow-auto` queda como única skill del flujo, con `explore` separado de `propose`. `promote` ya incluye los archivos del repo que la caché no tiene.
