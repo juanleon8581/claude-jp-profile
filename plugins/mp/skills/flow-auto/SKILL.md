@@ -6,8 +6,8 @@ description: >-
   especializados (flow-architect, ui-designer, flow-coder, ui-coder, ui-refiner, flow-tester,
   flow-reviewer) en ciclos por bloque de tasks.md, y
   delega la documentación de Taiga en flow-documenter, deteniéndose siempre en los gates manuales. Activar cuando el usuario escriba "/flow-auto" (o su alias "/flow"), pida iniciar una
-  feature o fix bajo este proceso, pregunte en qué fase está un change, o pida ejecutar un bloque del change con agentes. Subcomandos: start, explore, review, sync,
-  apply, approve, docs, sync-check, done, test, release, status. Sin argumentos actúa como orquestador: lee el estado del change
+  feature o fix bajo este proceso, pregunte en qué fase está un change, o pida ejecutar un bloque del change con agentes. Subcomandos: start, explore, propose, review, intake, sync,
+  apply, trust, approve, docs, sync-check, done, test, release, status. Sin argumentos actúa como orquestador: lee el estado del change
   activo, ejecuta el siguiente paso automatizable y se detiene en el siguiente gate manual.
 ---
 
@@ -123,7 +123,7 @@ de mostrarlo al usuario.
 
 | Acción en Taiga | Aprobación del usuario |
 |---|---|
-| Crear épica, US o tasks pre-spec (Fase 1) | requerida: preview del payload |
+| Crear épica o US (Fase 4) | requerida: preview del payload |
 | Comentarios (definiciones, correcciones, resultados) | requerida: texto completo |
 | Crear o actualizar subtasks (Fase 4) | requerida: preview de título y descripción |
 | Cambiar un ticket a "Ready for test" | requerida: la orden explícita del usuario cuenta como aprobación |
@@ -136,14 +136,13 @@ duras. El orquestador nunca la relaja por su cuenta.
 
 | Cuándo | Qué documenta `flow-documenter` |
 |---|---|
-| Antes o durante explore: se identifica una definición de negocio | US y tasks pre-spec (Fase 1); un comentario por cada definición cerrada |
 | Se cambia una regla ya documentada | Comentario de corrección que indica qué reemplaza |
-| Artefactos listos y aprobados (Fase 3 → 4) | Subtasks técnicas: 1 por grupo `## N` de `tasks.md` |
+| Artefactos aprobados (Fase 4) | US con lo definido en el change y subtasks: 1 por grupo `## N` de `tasks.md` |
 | Bloque aprobado por el usuario (`flow-auto approve`) | Estado del subtask + comentario de resultado |
-| **Entre fase y fase** | `audit`; si hay desincronización, `draft` de las correcciones |
+| **Entre fase y fase** (desde la Fase 4) | `audit`; si hay desincronización, `draft` de las correcciones |
 | Release (Fase 7) | Documentación de cierre de la US y las subtasks |
 
-**Checkpoint de documentación:** en cada transición de fase (1→2, 2→3, 3→4, cierre de cada bloque, 6→7) el
+**Checkpoint de documentación:** en cada transición de fase (4→5, cierre de cada bloque, 6→7; antes de la Fase 4 no hay nada en Taiga que auditar) el
 orquestador corre `flow-documenter` en `audit` y le informa al usuario el resultado antes de dar la fase por
 cerrada. El checkpoint no frena por sí solo el avance técnico, pero **no se omite ni se da por hecho sin
 correrlo**.
@@ -189,31 +188,9 @@ principios.
 
 ## Las 7 fases
 
-### Fase 1 — Intake (Taiga)
+### Fase 1 — Exploración (OpenSpec)
 
-La redacción de la US, las tasks pre-spec y de cada definición de negocio
-la hace `flow-documenter` (`draft` → aprobación → `apply`); él sigue las reglas de `taiga-ticket-docs`.
-
-Estructura obligatoria antes de poder pasar a fase 2:
-
-1. **Épica** (opcional) — solo si la feature pertenece a una versión/iniciativa mayor.
-2. **User Story** (obligatoria) — necesidad en lenguaje de negocio. Texto libre. **No exigir criterios de
-   aceptación exhaustivos** — se amplían y cristalizan recién en fase 2-3, es normal y esperado que el alcance
-   técnico introduzca criterios nuevos.
-3. **Tasks pre-spec** (obligatorias, dentro de la US) — trabajo de definición/negocio previo, indispensable para
-   poder arrancar el spec técnico (ej: confirmar alcance con stakeholder, levantar restricciones de negocio). NO
-   son diseño técnico. **Deben estar en Done** antes de pasar a fase 2.
-
-**Excepción al flujo completo:** un bug introducido y detectado dentro del mismo ciclo de dev activo (regresión
-propia del change en curso, o hallada en pruebas de desarrollo de ese mismo change) se arregla inline — sin
-proposal nuevo, sin Taiga nuevo, ya vive dentro del alcance del change activo. Todo lo demás (reportado por Taiga,
-QA, usuario, cualquier ente externo, o detectado post-release) pasa el flujo completo desde fase 1, sin importar
-el tamaño.
-
-**Gate de salida:** existe la US + al menos 1 task documentada con contenido real, y todas las Tasks de fase 1
-están en Done.
-
-### Fase 2 — Exploración técnica (OpenSpec)
+Es el **primer paso** de todo change: aquí se determinan las reglas, los comportamientos y el alcance.
 
 Invocar el skill `openspec-explore` (alias `opsx:explore`) vía la tool Skill. **Explore es una conversación, no
 una fase de escritura.** Su producto es una definición técnica acordada, no archivos: se lee código, se consulta a
@@ -233,12 +210,10 @@ los agentes, se plantean opciones y se cierran decisiones con el usuario.
    explore se conversa con `flow-architect` (código real, RLS, riesgos) y `ui-designer` (UX/UI) para cerrar huecos
    y dudas entre las partes. Si ellos lo consideran necesario (negocio, alto impacto: migraciones, seguridad,
    alcance), **incluyen al usuario en la conversación** para decidir; el orquestador resume sus hallazgos
-   separando lo técnico de lo de negocio y espera la respuesta. Si el skill no se ejecutó, la fase 2 no empezó.
+   separando lo técnico de lo de negocio y espera la respuesta. Si el skill no se ejecutó, la fase 1 no empezó.
 2. El usuario confirma que la definición quedó cerrada.
-3. **Solo entonces**, y solo por orden explícita del usuario, se corre `opsx:propose` (o `opsx:new` + `opsx:ff`/
-   `opsx:continue`) para construir los artefactos a partir de lo acordado. El `ui-brief.md` se guarda en ese
-   momento, con el informe del diseñador ya validado.
-4. Fase 3: el usuario lee y aprueba los artefactos.
+3. **Solo entonces**, y solo por orden explícita del usuario, se pasa a la Fase 2 (`propose`). Entre `explore` y
+   `propose` no se intercala ninguna otra actividad.
 
 Si hay duda sobre si ya toca escribir artefactos, **no se escribe**: se pregunta.
 
@@ -254,11 +229,27 @@ El change-id que resulte queda como **única fuente de verdad** para identificar
 coincidir con el nombre de la rama git (`release/X.Y.Z`, `feature/X.Y.Z-<slug>`). Si el nombre de rama sirve, se
 reutiliza; si no, el que define `opsx:explore` es el que vale.
 
-**Documentación durante explore:** cada vez que se cierra una definición de negocio o cambia una regla ya
-documentada, el orquestador pide a `flow-documenter` el `draft` del comentario o del ticket correspondiente y lo
-presenta al usuario (ver "Documentación en Taiga"). Al terminar explore corre el checkpoint de documentación.
+**Sin Taiga hasta la Fase 4:** en las fases 1, 2 y 3 no se llama a `flow-documenter` ni a `mcp__taiga__*`, para no
+contaminar el contexto de `propose`. Las definiciones de negocio se resuelven con el usuario en la conversación; si
+una depende de terceros, el flujo se detiene hasta que el usuario traiga la respuesta.
 
-**Gate de entrada:** Tasks de fase 1 en Done (heredado de fase 1).
+**Excepción al flujo completo:** un bug introducido y detectado dentro del mismo ciclo de dev activo (regresión
+propia del change en curso, o hallada en pruebas de desarrollo de ese mismo change) se arregla inline — sin
+proposal nuevo, sin Taiga nuevo, ya vive dentro del alcance del change activo. Todo lo demás (reportado por Taiga,
+QA, usuario, cualquier ente externo, o detectado post-release) pasa el flujo completo desde la fase 1, sin importar
+el tamaño.
+
+**Gate de entrada:** solo la Fase 0.
+
+**Gate de salida:** el usuario confirma que la definición quedó cerrada.
+
+### Fase 2 — Propuesta (OpenSpec)
+
+Va **siempre inmediatamente después de `explore`**. Solo por orden explícita del usuario se corre `opsx:propose` (o
+`opsx:new` + `opsx:ff`/`opsx:continue`) para construir los artefactos a partir de lo acordado. El `ui-brief.md` se
+guarda en ese momento, con el informe del diseñador ya validado.
+
+**Gate de salida:** el change existe con todos sus artefactos.
 
 ### Fase 3 — Gate de aprobación
 
@@ -272,18 +263,28 @@ revisar que specs y tasks de UI cubran estados (vacío/carga/error), responsive 
 una sección propia. Es informativo: no aprueba ni bloquea por sí mismo.
 
 - **Gap técnico** (algo que dev puede resolver solo) → se retoma la conversación con `openspec-explore` y, con la
-  corrección acordada, se actualizan los artefactos existentes in-place (a orden del usuario). No se vuelve a fase 1.
-- **Gap de negocio** (requiere una definición que dev no puede tomar solo) → vuelve a fase 1: se crea/escala un
-  ticket Taiga hacia el área de negocio para cerrar esa definición. Una vez cerrado, se retoma `openspec-explore`
-  con la info nueva.
-- **Sin gaps** → commit de los artefactos generados (**solo si el usuario lo ordena**) → pasa a fase 5 con
-  `flow-auto apply`.
+  corrección acordada, se actualizan los artefactos existentes in-place (a orden del usuario).
+- **Gap de negocio** (requiere una definición que dev no puede tomar solo) → se plantea al usuario; con la
+  definición cerrada se retoma `openspec-explore` (Fase 1) y se actualizan los artefactos.
+- **Sin gaps** → commit de los artefactos generados (**solo si el usuario lo ordena**) → pasa a la Fase 4.
 
-### Fase 4 — Sync a Taiga
+### Fase 4 — Intake y sync (Taiga)
 
-Dispara **una sola vez**, cuando `tasks.md` ya quedó cerrado/estable post-aprobación (fase 3) — no a mitad de
-dev bajo flujo normal. El preview de las subtasks lo redacta `flow-documenter` en `draft` (siguiendo
-`taiga-ticket-docs`); la creación la hace en `apply` solo tras la aprobación.
+Es el **primer contacto con Taiga** del change. Dispara **una sola vez**, cuando el change está creado y sus
+artefactos aprobados y cerrados (fase 3) — nunca antes, ni a mitad de dev bajo flujo normal. Los payloads los
+redacta `flow-documenter` en `draft` (siguiendo `taiga-ticket-docs`) a partir de los artefactos del change; la
+creación la hace en `apply` solo tras la aprobación.
+
+**Intake (primero):**
+
+1. **Épica** (opcional) — solo si la feature pertenece a una versión/iniciativa mayor.
+2. **User Story** (obligatoria) — necesidad en lenguaje de negocio, con las reglas y comportamientos definidos en el
+   change. No exigir criterios de aceptación exhaustivos.
+
+No se crean tasks pre-spec: la definición ya quedó cerrada antes de proponer. Los ids de Taiga se registran en
+`taiga-sync.json`.
+
+**Sync (después):** subtasks dentro de la US, con las reglas siguientes.
 
 **Regla de agrupación:** 1 subtask en Taiga = 1 grupo de nivel superior de `tasks.md` (las secciones numeradas
 `## N. <nombre del grupo>`), nunca 1 subtask por checkbox individual. Los checkboxes técnicos quedan solo en
@@ -309,6 +310,8 @@ asignado y atributos personalizados, p. ej. DEPARTAMENTO) y mostrarlos en el pre
 El título y la descripción de una subtask quedan fijos desde su creación: el avance se documenta con estado +
 comentario, nunca reescribiendo el cuerpo.
 
+**Gate de salida:** existen la US y las subtasks aprobadas → pasa a fase 5 con `flow-auto apply`.
+
 ### Fase 5 — Dev (por bloques, con agentes)
 
 Reemplaza el uso directo de `openspec-apply-change`: aquí el trabajo de un bloque lo ejecuta el ciclo
@@ -317,7 +320,7 @@ que corresponde a una subtask de Taiga), no la tarea suelta.
 
 Convención de branch/commit: usar el change-id de OpenSpec para que el agente identifique el trabajo sin
 ambigüedad (ramas del usuario son `release/X.Y.Z` y `feature/X.Y.Z-<slug>`, sin obligación de que coincidan con
-el change-id — ver fase 2).
+el change-id — ver fase 1).
 
 **Regla dura:** el marcado de un subtask Taiga como Done **siempre requiere instrucción explícita del usuario**.
 Esta skill nunca auto-marca Done por checkboxes tildados en `tasks.md` — evita falsos positivos de "terminado"
@@ -339,7 +342,7 @@ Al elegir el bloque, el orquestador lo clasifica a partir de las rutas y el text
 
 #### Ciclo `flow-auto apply [N]`
 
-1. **Precondiciones.** Fase 3 aprobada (`gates.phase3Approved`), el bloque anterior en estado `committed` o
+1. **Precondiciones.** Fase 3 aprobada (`gates.phase3Approved`) y Fase 4 hecha, el bloque anterior en estado `committed` o
    confirmado explícitamente por el usuario, y `git status` revisado: si hay cambios sin commit de un bloque
    anterior, informarlo y pedir decisión (no mezclar bloques en el mismo árbol sin que el usuario lo sepa).
 2. **Elegir el bloque.** El indicado `N`, o el primer grupo de `tasks.md` con checkboxes pendientes. Leer sus
@@ -434,6 +437,85 @@ Solo si el usuario lo pide y los bloques no comparten archivos ni dependencias: 
 `isolation: "worktree"` y se trabaja cada bloque en su copia; el merge y la revisión los decide el usuario. Por
 defecto, secuencial.
 
+### Modo confianza (`flow-auto trust`)
+
+Delegación explícita del usuario: él no está pendiente del proceso. **Solo se activa por orden suya** ("modo
+confianza", `flow-auto trust`) y para un change concreto, desde el bloque pendiente hasta **antes del cierre**
+(Fase 7). Nunca se activa por inferencia ni se hereda a otro change: cada change requiere su propia orden.
+
+Qué cambia respecto al ciclo normal de la Fase 5, y qué no:
+
+| Tema | En modo confianza |
+|---|---|
+| Revisión y decisiones del usuario | las toma `flow-architect` (y `ui-designer` en cambios de UI/UX); el orquestador las aplica |
+| Commit | uno por bloque, sin orden adicional, **solo si el build y los tests están verdes** |
+| Taiga por bloque | `flow-documenter` en `apply` comenta y cierra la subtask del bloque (texto no técnico) tras el commit |
+| Pruebas manuales | las ejecuta `mp-core:manual-tester` en el terminal-browser abierto |
+| Rondas de corrección | máximo **3** por bloque (el modo normal sigue en 2) |
+| Push | **nunca** (lo garantiza el hook `block-git-push-destructive` de `mp-core`) |
+| Cierre (Fase 7) | **no se ejecuta sin informe y aprobación explícita** (ver "Informe de cierre") |
+| Done de US y subtasks | sigue siendo solo por orden explícita |
+
+**Precondiciones (verificar y mostrar la salida antes de empezar el primer bloque):**
+
+1. Fase 3 aprobada, Fase 4 hecha, `git status` limpio y rama distinta de `main`/`release`.
+2. **Terminal-browser abierto**, salvo que el usuario haya dicho que el change no necesita pruebas manuales. Listar
+   las instancias con la skill `terminal-browser`; si no hay ninguna abierta, **no iniciar**: pedir al usuario que
+   abra una pestaña con el servidor de desarrollo y esperar su aviso. Si hay varias, usar la que indique el usuario
+   o, si no indicó, preguntar cuál (nunca abrir un navegador propio).
+3. Hook de seguridad git instalado (`mp-core` con `block-git-push-destructive`). Si falta, avisar y pedir al
+   usuario que actualice `mp-core` antes de continuar.
+
+**Ciclo por bloque** (en orden; no se adelanta ni se mezcla un bloque con otro):
+
+1. Ciclo de la Fase 5 hasta la verificación propia (pasos 1-10), con el arquitecto como revisor adicional del
+   bloque. Cada hallazgo del arquitecto sale como **CORREGIR AHORA** (instrucción exacta) o **ACEPTADO** (motivo;
+   si es deuda, se registra en `openspec/architecture-debt.md`).
+2. Las correcciones se enrutan a su dueño (código → `flow-coder`/`ui-coder`; tests → `flow-tester`; artefactos o
+   pruebas menores → orquestador) y se repite tester → reviewer hasta **3 rondas**.
+3. **Build roto = no se commitea.** Si la compilación o los tests fallan, no hay commit: se corrige el error
+   (dentro de las rondas) y solo entonces se commitea. Si pasadas las rondas sigue roto, es **bloqueante**.
+4. Marcar checkboxes de lo verificado, commit del bloque (sin firmas de Claude, sin push), documentación del bloque
+   en Taiga y siguiente bloque.
+5. Pruebas manuales cuando el change las pide (por lo general, el último bloque): `manual-tester` ejecuta el plan,
+   el arquitecto decide sobre los hallazgos y se registra cada uno (corregido, aceptado o deuda).
+
+**Decisiones del arquitecto y dudas:**
+
+- El orquestador mantiene un **registro** de cada intervención del arquitecto (bloque, hallazgo, decisión, motivo).
+- Una decisión sobre la que el arquitecto tenga dudas, o que sea de **negocio** (reglas, textos legales, alcance),
+  no se resuelve sola: se anota en la sección **"Decisiones con dudas"** del informe y **se espera la confirmación
+  del usuario antes de pasar al cierre**. Mientras no sea bloqueante para el siguiente bloque, el trabajo sigue.
+- **Bloqueante** (el arquitecto no puede decidir ni resolver, un build que no se arregla en las rondas, un requisito
+  contradictorio, un fallo de herramienta sin alternativa): se detiene el modo confianza, se avisa al usuario con
+  el detalle y se espera su intervención. No se improvisa un atajo.
+
+**Informe de cierre (obligatorio antes de la Fase 7):** al terminar el último bloque, el orquestador entrega un
+informe en español y **se detiene**. No corre `opsx:verify`, sincronización de specs, archivo ni cierre de Taiga
+hasta recibir la aprobación explícita del usuario sobre ese informe. Contenido (en este orden):
+
+1. **Qué se logró:** el resultado del change en términos de negocio, en pocas líneas.
+2. **Cambios importantes:** por capa (datos, dominio, infraestructura, app/presentación), con lo que cambia de
+   comportamiento.
+3. **Flujo implementado (descripción gráfica):** diagrama de texto/ASCII del flujo o la arquitectura resultante
+   (actores, componentes, datos, decisiones de acceso), no una lista de archivos.
+4. **Intervenciones y decisiones del arquitecto**, por bloque, con su motivo; y, si el change es de UI/UX, las del
+   **diseñador** (brief, decisiones de interacción, textos propuestos).
+5. **Decisiones con dudas (requieren tu confirmación):** cada una con opciones y recomendación. Sección vacía =
+   escribirlo expresamente.
+6. **Deudas técnicas nuevas:** qué se aceptó sin resolver, dónde quedó registrado y cuándo conviene saldarlo.
+7. **Verificación:** comandos corridos con su resultado (build, tipos, lint, tests, SQL), pruebas manuales por caso
+   (pasa/falla) y lo que no se pudo verificar.
+8. **Rondas de corrección y hallazgos abiertos** por bloque.
+9. **Commits:** lista (hash y título) y confirmación de que no se hizo push.
+10. **Estado de Taiga:** qué se documentó y qué queda pendiente (US sin Done, etc.).
+11. **Riesgos y puntos a tener presentes**, y las desviaciones respecto al plan.
+12. **Siguiente paso propuesto** (cierre: verify, sync de specs, archivo, cierre de Taiga) a la espera de tu orden.
+
+Tras la aprobación explícita: Fase 7 en orden (verify → sincronizar specs → archivar → documentar y cerrar en Taiga
+según la política de aprobación vigente), con commit del cierre y sin push. Si el usuario pide cambios al informe o
+a lo implementado, se aplican y se vuelve a entregar el informe.
+
 ### Fase 6 — Test
 
 No hardcodear ningún framework de test (nada de asumir Gradle, npm, pytest, etc.). Leer el comando documentado
@@ -450,9 +532,13 @@ Esta skill no lo dispara ni lo exige. (`flow-reviewer` es una revisión interna 
 
 ### Fase 7 — Release
 
+**Gate previo (siempre, en cualquier modo):** antes de empezar la Fase 7 se entrega al usuario el informe de cierre
+(contenido en "Modo confianza" → "Informe de cierre") y se espera su **aprobación explícita**. Sin ella no se
+verifica, sincroniza, archiva ni cierra nada en Taiga.
+
 Orden estricto:
 
-1. **Cerrar y documentar todos los tickets Taiga del change** (US + todas las subtasks de fase 1 y fase 4),
+1. **Cerrar y documentar todos los tickets Taiga del change** (US + todas sus subtasks),
    basado en la info final del change. Lo redacta `flow-documenter` (`draft` → aprobación → `apply`) y los
    comentarios siguen la regla de aprobación explícita.
 2. Invocar `openspec-verify-change` (`opsx:verify`) para validar que la implementación coincide con los
@@ -472,7 +558,8 @@ Sin índice central fuera del proyecto activo. Para listar estado, escanear `ope
 del proyecto activo.
 
 Esquema (el bloque `flow.apply` es nuevo en `flow-auto`; si falta, tratarlo como bloque sin empezar. `kind` es
-`logic` | `ui` | `mixed`; si falta, clasificarlo al empezar el bloque. `uiBriefApproved` ausente = `false`):
+`logic` | `ui` | `mixed`; si falta, clasificarlo al empezar el bloque. En archivos antiguos, `phase1Tasks` y
+`phase1TasksDone` pertenecen al orden anterior (intake antes de explorar) y solo se leen como histórico. `uiBriefApproved` ausente = `false`):
 
 ```json
 {
@@ -486,9 +573,6 @@ Esquema (el bloque `flow.apply` es nuevo en `flow-auto`; si falta, tratarlo como
       "assignedTo": 6,
       "customAttributes": { "DEPARTAMENTO": "DESARROLLO" }
     },
-    "phase1Tasks": [
-      { "id": 1001, "title": "Confirmar alcance con stakeholder", "status": "done" }
-    ],
     "phase4Subtasks": [
       {
         "taigaTaskId": 2001,
@@ -500,7 +584,6 @@ Esquema (el bloque `flow.apply` es nuevo en `flow-auto`; si falta, tratarlo como
   "flow": {
     "currentPhase": 5,
     "gates": {
-      "phase1TasksDone": true,
       "phase3Approved": true,
       "phase3RejectionKind": null,
       "uiBriefApproved": false
@@ -533,25 +616,31 @@ aparte y siempre manual). `status` de subtask: `new` → `ready_for_test` → `d
 
 Parsear el argumento recibido tras `/flow-auto`. Si viene vacío, es el modo orquestador (ver abajo).
 
-- **`flow-auto start "<necesidad>"`** — Fase 1. Crea (o ayuda a crear) Épica opcional + US + Tasks pre-spec en
-  Taiga vía `mcp__taiga__*`. No avanza de fase hasta que las Tasks estén en Done.
-- **`flow-auto explore`** — Fase 2. Verifica Fase 0 (openspec inicializado) y gate de fase 1 (Tasks Done). Invoca
-  `openspec-explore` como conversación; consulta a `flow-architect` y `ui-designer`. **No escribe artefactos ni
-  crea el change.** Termina cuando el usuario da por cerrada la definición.
-- **`flow-auto propose`** — Fase 2→3. Solo por orden explícita del usuario y después de `explore`: invoca
-  `opsx:propose` con lo acordado para construir los artefactos (y guarda `ui-brief.md` si hay UI).
+- **`flow-auto start "<necesidad>"`** — Fase 1. Punto de entrada de un change nuevo: arranca `explore` con esa
+  necesidad. No toca Taiga.
+- **`flow-auto explore`** — Fase 1. Verifica Fase 0 (openspec inicializado). Invoca `openspec-explore` como
+  conversación; consulta a `flow-architect` y `ui-designer`. **No escribe artefactos ni crea el change.** Termina
+  cuando el usuario da por cerrada la definición.
+- **`flow-auto propose`** — Fase 2. Solo por orden explícita del usuario y justo después de `explore`: invoca
+  `opsx:propose` con lo acordado para construir los artefactos (guarda `ui-brief.md` si hay UI) y crea
+  `taiga-sync.json`.
 - **`flow-auto review`** — Fase 3. Lanza `flow-architect` sobre los artefactos y muestra sus hallazgos junto al
   checklist de lectura (proposal/specs/design/tasks) para revisión manual. Según lo que el usuario indique,
-  deriva a iteración con `openspec-explore` (gap técnico), a fase 1 (gap de negocio), o a `flow-auto apply`
-  (aprobado).
-- **`flow-auto sync`** — Fase 4. Agrupa `tasks.md`, muestra el preview de subtasks a crear/actualizar y espera
-  aprobación explícita, recién entonces crea/actualiza en Taiga y escribe/actualiza `taiga-sync.json`.
-  Idempotente: si un grupo ya tiene `taigaTaskId` registrado, actualiza en vez de duplicar.
+  deriva a iteración con `openspec-explore` (gap técnico o de negocio) o a la Fase 4 (aprobado).
+- **`flow-auto intake`** — Fase 4. Con los artefactos aprobados, crea Épica opcional + US en Taiga vía
+  `flow-documenter` (`draft` → aprobación → `apply`).
+- **`flow-auto sync`** — Fase 4. Si no hay US, corre antes `intake`. Agrupa `tasks.md`, muestra el preview de
+  subtasks a crear/actualizar y espera aprobación explícita, recién entonces crea/actualiza en Taiga y
+  escribe/actualiza `taiga-sync.json`. Idempotente: si un grupo ya tiene `taigaTaskId` registrado, actualiza en vez
+  de duplicar.
 - **`flow-auto apply [N]`** — Fase 5. Clasifica el bloque `N` (o el siguiente pendiente) y ejecuta su ciclo
   (coder / designer → ui-coder → ui-refiner / tester → reviewer, según el tipo) y se detiene con el informe para
   revisión manual. No hace commit ni toca Taiga.
 - **`flow-auto approve`** — Fase 5. Tras la revisión del usuario, ejecuta solo las acciones que él ordenó:
   commit, ticket a "Ready for test" y/o documentación (con aprobación del texto).
+- **`flow-auto trust`** — Fase 5 en modo confianza (ver "Modo confianza"). Valida las precondiciones (incluido el
+  terminal-browser abierto), ejecuta los bloques pendientes en orden con commit por bloque y se detiene con el informe
+  de cierre. No ejecuta la Fase 7 sin aprobación explícita.
 - **`flow-auto done <subtask>`** — Fase 5. Marca un subtask Taiga puntual como Done. Solo por instrucción explícita.
 - **`flow-auto test`** — Fase 6. Lee comando de test del `CLAUDE.md` del proyecto activo y lo corre.
 - **`flow-auto release`** — Fase 7. Cierra tickets Taiga del change → `openspec-verify-change` →
@@ -568,8 +657,8 @@ Parsear el argumento recibido tras `/flow-auto`. Si viene vacío, es el modo orq
 
 1. Detecta el change activo (rama actual, o `taiga-sync.json` más reciente si hay ambigüedad).
 2. Lee su estado (`currentPhase`, gates, `apply`).
-3. Si el siguiente paso es automatizable (fase 2, 4, `apply` de un bloque, 6, 7), lo ejecuta. En cada
-   transición de fase corre el checkpoint de documentación (`audit`).
+3. Si el siguiente paso es automatizable (fase 1, 2, 4, `apply` de un bloque, 6, 7), lo ejecuta. En cada
+   transición de fase, desde la Fase 4, corre el checkpoint de documentación (`audit`).
 4. Si el siguiente paso es un gate manual, se detiene y reporta claramente qué espera del usuario — nunca decide
    por él. Gates manuales: aprobación de la fase 3, **revisión del bloque** (fin de cada `apply`), commit, aprobación
    de textos de comentarios y de previews de Taiga, marcado Done, pruebas manuales y `/code-review`.
@@ -660,17 +749,20 @@ escriban. En apply ejecuta solo el payload aprobado y verifica releyendo. Nunca 
 - Nunca escribir ni modificar archivos propios de OpenSpec, salvo marcar checkboxes de `tasks.md` tras verificar un
   bloque (Fase 5).
 - Nunca auto-marcar un subtask Taiga como Done sin instrucción explícita (tampoco `flow-documenter`).
+- Nunca escribir en Taiga ni lanzar `flow-documenter` antes de la Fase 4.
 - Nunca omitir el checkpoint de documentación entre fases ni darlo por hecho sin correrlo.
 - Nunca crear/actualizar subtasks Taiga en fase 4 sin mostrar antes el preview (título + descripción por grupo)
   y esperar aprobación explícita del usuario.
 - **Nunca enviar un comentario de Taiga (`add_comment`) sin mostrar su texto completo y recibir aprobación
   explícita de ese texto.** Cero excepciones. Lo mismo vale para `flow-documenter`: solo escribe en Taiga en modo
   `apply` con un payload aprobado y transmitido textual; en `draft` y `audit` no escribe.
-- **Nunca hacer git (add, commit, push, branch) sin orden directa del usuario.** Los agentes no hacen git jamás.
+- **Nunca hacer git (add, commit, push, branch) sin orden directa del usuario** (excepción: el commit por bloque del modo confianza, que el usuario ordenó al activarlo; el push sigue prohibido). Los agentes no hacen git jamás.
 - **Nunca encadenar bloques de `apply`:** tras cada bloque, informe y parada hasta la revisión del usuario.
 - **Los agentes no deciden definiciones de negocio**; el orquestador las pregunta al usuario.
 - **No repetir como hecho lo que dice un informe de agente sin verificarlo** con comandos propios.
-- Máximo 2 rondas de corrección por bloque; si quedan hallazgos, se informan tal cual.
+- Máximo 2 rondas de corrección por bloque (3 en modo confianza); si quedan hallazgos, se informan tal cual.
+- **Nunca iniciar la Fase 7 (verify, sync de specs, archivo, cierre en Taiga) sin haber entregado el informe de cierre y recibido la aprobación explícita del usuario**, en cualquier modo.
+- **Modo confianza:** solo por orden explícita y por change; el terminal-browser debe estar abierto antes de empezar (si no, pedirlo y no iniciar); nunca push ni comandos destructivos de git; nunca commit con el build roto; decisiones con dudas y bloqueantes se escalan al usuario y se espera su respuesta.
 - **Nunca escribir UI sin un `ui-brief.md` aprobado por el usuario**, ni guardar un brief que el usuario no vio.
 - **Nunca correr `/impeccable init` ni `document`, `npx shadcn@latest init` o instalar software** por cuenta del
   orquestador o de un agente: se avisa y lo decide el usuario. `init` es una entrevista con el usuario.
@@ -684,7 +776,7 @@ escriban. En apply ejecuta solo el payload aprobado y verifica releyendo. Nunca 
 - En `update_*` de Taiga, reenviar siempre la descripción completa (los updates parciales pueden truncarla).
 - El nombre de rama nunca bloquea ni tiene que coincidir con el change-id de OpenSpec.
 - `openspec-explore` (`opsx:explore`) es solo conversación y nunca escribe artefactos. Los artefactos los construye
-  `opsx:propose` por orden explícita del usuario, después de explorar. `opsx:verify` y `opsx:archive` son
+  `opsx:propose` por orden explícita del usuario, inmediatamente después de explorar; Taiga no se toca hasta la Fase 4. `opsx:verify` y `opsx:archive` son
   invocaciones directas y separadas, propias de fase 7.
   En `flow-auto` el rol de `opsx:apply` lo cumple el ciclo por bloques de la fase 5.
 
